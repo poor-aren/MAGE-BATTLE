@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>Mage Duel</title>
+    <link rel="shortcut icon" href="assets/favicon.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <link rel="stylesheet" type="text/css" href="css/main.css" />
+</head>
+<body>
+    <!-- Landing Page -->
+    <div id="landingPage">
+        <div class="floating-orbs">
+            <div class="orb"></div>
+            <div class="orb"></div>
+            <div class="orb"></div>
+            <div class="orb"></div>
+        </div>
+        
+        <div class="title-container">
+            <h1>MAGE DUEL</h1>
+            <div class="subtitle">Battle Arena</div>
+        </div>
+        
+        <button class="play-button" id="playButton">Play Game</button>
+        
+        <div class="controls-info">
+            <div class="player-controls">
+                <h3>MAGE I</h3>
+                <div class="keys-display">
+                    <div class="key-row">
+                        <div class="key">↑</div>
+                    </div>
+                    <div class="key-row">
+                        <div class="key">←</div>
+                        <div class="key fire">M</div>
+                        <div class="key">→</div>
+                    </div>
+                    <div class="key-row">
+                        <div class="key">↓</div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="player-controls">
+                <h3>MAGE II</h3>
+                <div class="keys-display">
+                    <div class="key-row">
+                        <div class="key">E</div>
+                    </div>
+                    <div class="key-row">
+                        <div class="key">S</div>
+                        <div class="key fire">Q</div>
+                        <div class="key">F</div>
+                    </div>
+                    <div class="key-row">
+                        <div class="key">D</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Game Container -->
+    <div id="gameContainer">
+        <div class="score-container">
+            <div class="score-display">
+                <div class="player-score">
+                    <div class="player-label">MAGE I</div>
+                    <div class="score-value" id="score1">0</div>
+                    <div class="health-display" id="health1">
+                        <div class="heart"></div>
+                        <div class="heart"></div>
+                        <div class="heart"></div>
+                    </div>
+                </div>
+                <div class="vs-divider">VS</div>
+                <div class="player-score">
+                    <div class="player-label">MAGE II</div>
+                    <div class="score-value" id="score2">0</div>
+                    <div class="health-display" id="health2">
+                        <div class="heart"></div>
+                        <div class="heart"></div>
+                        <div class="heart"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div id="arena"></div>
+        <div id="restartScreen">
+            <h2>Mage <span id="winner"></span> Wins!</h2>
+            <button id="restart">Play Again</button>
+            <div class="restart-hint">(or press Enter)</div>
+        </div>
+        <div id="gameOverScreen">
+            <h2>MAGE <span id="finalWinner"></span> WINS THE GAME!</h2>
+            <div class="final-score">
+                <span id="finalScore1">0</span> - <span id="finalScore2">0</span>
+            </div>
+            <button id="newGame">New Game</button>
+            <div class="restart-hint">(or press Enter)</div>
+        </div>
+    </div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
+    <script src="js/phaser.min.js" type="text/javascript"></script>
+    <script src="js/main.js" type="text/javascript"></script>
+</body>
+</html>
