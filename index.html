@@ -1,110 +1,150 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="utf-8" />
-    <title>Mage Duel</title>
-    <link rel="shortcut icon" href="assets/favicon.ico">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-    <link rel="stylesheet" type="text/css" href="css/main.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#120a14">
+  <title>Mage Duel</title>
+  <link rel="shortcut icon" href="assets/favicon.ico">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800&family=Inter:wght@400;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/main.css">
+  <link rel="stylesheet" href="css/ui.css">
 </head>
 <body>
-    <!-- Landing Page -->
-    <div id="landingPage">
-        <div class="floating-orbs">
-            <div class="orb"></div>
-            <div class="orb"></div>
-            <div class="orb"></div>
-            <div class="orb"></div>
-        </div>
-        
-        <div class="title-container">
-            <h1>MAGE DUEL</h1>
-            <div class="subtitle">Battle Arena</div>
-        </div>
-        
-        <button class="play-button" id="playButton">Play Game</button>
-        
-        <div class="controls-info">
-            <div class="player-controls">
-                <h3>MAGE I</h3>
-                <div class="keys-display">
-                    <div class="key-row">
-                        <div class="key">↑</div>
-                    </div>
-                    <div class="key-row">
-                        <div class="key">←</div>
-                        <div class="key fire">M</div>
-                        <div class="key">→</div>
-                    </div>
-                    <div class="key-row">
-                        <div class="key">↓</div>
-                    </div>
-                </div>
-            </div>
-            
-            <div class="player-controls">
-                <h3>MAGE II</h3>
-                <div class="keys-display">
-                    <div class="key-row">
-                        <div class="key">E</div>
-                    </div>
-                    <div class="key-row">
-                        <div class="key">S</div>
-                        <div class="key fire">Q</div>
-                        <div class="key">F</div>
-                    </div>
-                    <div class="key-row">
-                        <div class="key">D</div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
+<div id="app">
+  <canvas id="bg" aria-hidden="true"></canvas>
 
-    <!-- Game Container -->
-    <div id="gameContainer">
-        <div class="score-container">
-            <div class="score-display">
-                <div class="player-score">
-                    <div class="player-label">MAGE I</div>
-                    <div class="score-value" id="score1">0</div>
-                    <div class="health-display" id="health1">
-                        <div class="heart"></div>
-                        <div class="heart"></div>
-                        <div class="heart"></div>
-                    </div>
-                </div>
-                <div class="vs-divider">VS</div>
-                <div class="player-score">
-                    <div class="player-label">MAGE II</div>
-                    <div class="score-value" id="score2">0</div>
-                    <div class="health-display" id="health2">
-                        <div class="heart"></div>
-                        <div class="heart"></div>
-                        <div class="heart"></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-        <div id="arena"></div>
-        <div id="restartScreen">
-            <h2>Mage <span id="winner"></span> Wins!</h2>
-            <button id="restart">Play Again</button>
-            <div class="restart-hint">(or press Enter)</div>
-        </div>
-        <div id="gameOverScreen">
-            <h2>MAGE <span id="finalWinner"></span> WINS THE GAME!</h2>
-            <div class="final-score">
-                <span id="finalScore1">0</span> - <span id="finalScore2">0</span>
-            </div>
-            <button id="newGame">New Game</button>
-            <div class="restart-hint">(or press Enter)</div>
-        </div>
+  <!-- Game canvas (Phaser) -->
+  <div id="arena" aria-label="Game arena"></div>
+  <div id="vignette" aria-hidden="true"></div>
+
+  <!-- In-game HUD -->
+  <div id="hud" class="hidden" aria-live="off">
+    <div class="hud-card" id="hud-p1"></div>
+    <div class="hud-center">
+      <div class="hud-score"><span id="sc1">0</span><i>:</i><span id="sc2">0</span></div>
+      <div class="hud-meta"><span id="hud-round">ROUND 1</span><em id="hud-first">FIRST TO 3</em></div>
     </div>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/paho-mqtt/1.0.1/mqttws31.min.js"></script>
-    <script src="js/phaser.min.js" type="text/javascript"></script>
-    <script src="js/main.js" type="text/javascript"></script>
+    <div class="hud-card right" id="hud-p2"></div>
+    <button class="hud-pause icon-btn" id="btn-hud-pause" aria-label="Pause (Esc)" title="Pause (Esc)">❚❚</button>
+    <span id="fps" class="fps"></span>
+  </div>
+  <div id="toasts" aria-live="polite"></div>
+  <div id="banner" aria-live="assertive"></div>
+  <div id="touch" class="hidden">
+    <div class="stick" id="stick-0"><i></i></div><button class="fire" id="fire-0" aria-label="Player 1 fire">FIRE</button>
+    <div class="stick" id="stick-1"><i></i></div><button class="fire" id="fire-1" aria-label="Player 2 fire">FIRE</button>
+  </div>
+
+  <!-- Loading -->
+  <section class="screen" id="screen-loading">
+    <div class="loading-box"><h1 class="logo small">MAGE DUEL</h1><div class="loadbar"><i id="loadfill"></i></div><p id="loadtext">Summoning assets…</p></div>
+  </section>
+
+  <!-- Main menu -->
+  <section class="screen hidden" id="screen-menu">
+    <div class="menu-wrap">
+      <div class="title-block">
+        <div class="kicker">✦ ARCANE BATTLE ARENA ✦</div>
+        <h1 class="logo">MAGE<span> DUEL</span></h1>
+        <canvas id="hero" width="360" height="150" aria-hidden="true"></canvas>
+      </div>
+      <nav class="menu-list" aria-label="Main menu">
+        <button class="btn primary big" data-go="setup" id="btn-play">▶ PLAY</button>
+        <button class="btn" data-go="custom">CUSTOMIZE MAGES</button>
+        <button class="btn" data-go="howto">HOW TO PLAY</button>
+        <button class="btn" data-go="settings">SETTINGS</button>
+      </nav>
+      <footer class="menu-foot">
+        <button class="icon-btn" id="btn-fs" title="Fullscreen" aria-label="Toggle fullscreen">⛶</button>
+        <span>v<span id="ver"></span> · Phaser CE · press <kbd>Enter</kbd> to play</span>
+        <button class="icon-btn" id="btn-mute" title="Mute" aria-label="Toggle sound">🔊</button>
+      </footer>
+    </div>
+  </section>
+
+  <!-- Match setup -->
+  <section class="screen hidden" id="screen-setup">
+    <div class="panel wide">
+      <header class="panel-head"><button class="btn ghost" data-go="menu" aria-label="Back">◀ BACK</button><h2>BATTLE SETUP</h2><span></span></header>
+      <div class="panel-body setup-grid">
+        <div class="field"><label>MODE</label><div class="seg" id="seg-mode"></div></div>
+        <div class="field"><label>ROUNDS TO WIN</label><div class="seg" id="seg-rounds"></div></div>
+        <div class="field"><label>HEARTS</label><div class="seg" id="seg-hp"></div></div>
+        <div class="field"><label>POWER-UPS</label><div class="seg" id="seg-powerups"></div></div>
+        <div class="field"><label>ARENA SIZE</label><div class="seg" id="seg-size"></div></div>
+        <div class="field span"><label>ARENA LAYOUT</label><div class="cards" id="cards-style"></div></div>
+        <div class="field span"><label>REALM</label><div class="cards themes" id="cards-theme"></div></div>
+      </div>
+      <footer class="panel-foot"><button class="btn primary big" id="btn-start">⚔ START DUEL</button></footer>
+    </div>
+  </section>
+
+  <!-- Customize -->
+  <section class="screen hidden" id="screen-custom">
+    <div class="panel wide">
+      <header class="panel-head"><button class="btn ghost" data-go="menu" aria-label="Back">◀ BACK</button><h2>CUSTOMIZE MAGES</h2><span></span></header>
+      <div class="panel-body custom-grid" id="custom-grid"></div>
+    </div>
+  </section>
+
+  <!-- Settings -->
+  <section class="screen hidden" id="screen-settings">
+    <div class="panel">
+      <header class="panel-head"><button class="btn ghost" data-go="back" aria-label="Back">◀ BACK</button><h2>SETTINGS</h2><span></span></header>
+      <div class="panel-body settings" id="settings-body"></div>
+    </div>
+  </section>
+
+  <!-- How to play -->
+  <section class="screen hidden" id="screen-howto">
+    <div class="panel wide">
+      <header class="panel-head"><button class="btn ghost" data-go="menu" aria-label="Back">◀ BACK</button><h2>HOW TO PLAY</h2><span></span></header>
+      <div class="panel-body howto" id="howto-body"></div>
+    </div>
+  </section>
+
+  <!-- Overlays -->
+  <section class="overlay hidden" id="ov-pause">
+    <div class="panel small">
+      <h2>PAUSED</h2>
+      <div class="stack">
+        <button class="btn primary" id="p-resume">RESUME</button>
+        <button class="btn" id="p-restart">RESTART MATCH</button>
+        <button class="btn" id="p-settings">SETTINGS</button>
+        <button class="btn" id="p-quit">QUIT TO MENU</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="overlay hidden" id="ov-round">
+    <div class="panel small round-panel" id="round-panel"></div>
+  </section>
+
+  <section class="overlay hidden" id="ov-match">
+    <canvas id="confetti" aria-hidden="true"></canvas>
+    <div class="panel match-panel" id="match-panel"></div>
+  </section>
+
+  <div id="rotate" class="hidden"><div><div class="rot-icon">⟳</div><p>Rotate your device to landscape</p></div></div>
+</div>
+
+<script src="js/vendor/phaser.min.js"></script>
+<script src="js/util.js"></script>
+<script src="js/config.js"></script>
+<script src="js/store.js"></script>
+<script src="js/mapgen.js"></script>
+<script src="js/autotile-data.js"></script>
+<script src="js/assets-inline.js"></script>
+<script src="js/art.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/input.js"></script>
+<script src="js/mqtt.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
 </body>
 </html>

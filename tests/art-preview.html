@@ -1,0 +1,22 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Art preview (dev tool)</title>
+<style>body{background:#16101a;color:#ddd;font:12px monospace;margin:8px}canvas{image-rendering:pixelated;margin:2px;background:#2a2030}</style></head>
+<body><div id="out"></div>
+<script src="../js/util.js"></script><script src="../js/config.js"></script><script src="../js/mapgen.js"></script>
+<script src="../js/autotile-data.js"></script><script src="../js/assets-inline.js"></script><script src="../js/art.js"></script>
+<script>
+MD.art.loadSources(() => {
+  const out = document.getElementById('out'); const add = (c, s) => { c.style.width = c.width * s + 'px'; c.style.height = c.height * s + 'px'; out.appendChild(c); };
+  const row = t => { const d = document.createElement('div'); d.textContent = t; out.appendChild(d); };
+  row('accessories x frames (idle1, rundown2, shootleft, shootright, dead1)');
+  MD.cfg.ACCESSORIES.forEach(a => ['idle1','rundown2','runleft1','shootleft','shootright','dead1','runup2'].forEach(f => add(MD.art.frameCanvas(f, { body: { h: 355, s: .58 }, accent: '#ffd24a', accessory: a.id }), 6)));
+  row('body presets idle1 w/ wizard');
+  MD.cfg.BODY_PRESETS.forEach(p => add(MD.art.frameCanvas('idle1', { body: p.h == null ? null : { h: p.h, s: p.s }, accent: '#43d9ff', accessory: 'wizard' }), 6));
+  row('icons');
+  MD.art.ICON_IDS.forEach(id => add(MD.art.iconCanvas(id, 1), 8));
+  row('themes (maze 64x36)');
+  MD.cfg.THEME_ORDER.forEach(t => { const m = MD.map.generate({ tilesX: 64, tilesY: 36, style: 'maze', seed: 5 }); const b = MD.art.bakeMap(m, t, 5); add(b.canvas, 0.5); });
+  row('styles (frost)');
+  ['maze','rooms','cave','arena'].forEach(s => { const m = MD.map.generate({ tilesX: 64, tilesY: 36, style: s, seed: 9 }); add(MD.art.bakeMap(m, 'dungeon', 9).canvas, 0.5); });
+  window.__done = true;
+});
+</script></body></html>
