@@ -8,7 +8,7 @@ ctx.game = { add: { group: () => { const g = { children: [], create(x, y, key) {
 const w = {}; new Function('window', fs.readFileSync(path.join(__dirname, '..', 'js', 'autotile-data.js'), 'utf8'))(w);
 globalThis.MD = {}; require('../js/util.js'); const MG = require('../js/mapgen.js');
 let cells = 0, ok = 0, miss13 = 0, bad = [];
-for (const [W, H] of [[64, 36], [56, 28], [72, 38]]) for (const style of ['maze', 'rooms', 'cave', 'arena']) for (let k = 0; k < 6; k++) {
+for (const [W, H] of [[88, 50], [64, 36], [100, 56]]) for (const style of ['maze', 'rooms', 'cave', 'arena']) for (let k = 0; k < 6; k++) {
   const m = MG.generate({ tilesX: W, tilesY: H, style, seed: 777000 + k * 13 });
   const grid = m.grid.map((r) => Array.from(r)); ctx.tilesX = W; ctx.tilesY = H; ctx.mapGrid = grid; groups.length = 0;
   vm.runInContext('generateBackgroundTiles()', ctx);

@@ -241,20 +241,37 @@
     heal: ['............', '..ooo..ooo..', '.ohhho.ohhho', '.ohwhhohhhho', 'ohwhhhhhhhmo', 'ohhhhhhhhmmo', 'ohhhhhhhmmso', '.ohhhhhmmso.', '..ohhhmmso..', '...ohmmso...', '....omso....', '.....oo.....'],
     heart: ['............', '..ooo..ooo..', '.ohhho.ohhho', '.ohwhhohhhho', 'ohwhhhhhhhmo', 'ohhhhhhhhmmo', 'ohhhhhhhmmso', '.ohhhhhmmso.', '..ohhhmmso..', '...ohmmso...', '....omso....', '.....oo.....']
   };
+  // extra icons use a shared palette: n orange, Y yellow, r red, G grey, D dark grey, W light, p purple, b blue, B deep blue, c pale cyan, k near-black
+  var PAL2 = { n: [255, 122, 47], Y: [255, 233, 77], r: [255, 77, 77], G: [154, 160, 180], D: [90, 96, 118], W: [230, 233, 245], p: [150, 80, 200], b: [76, 201, 255], B: [31, 111, 224], c: [191, 243, 255], k: [58, 42, 42], L: [139, 220, 58], l: [217, 255, 138], E: [59, 125, 28] };
+  var ICONS2 = {
+    burn:    ['............', '.....n......', '.....nn.....', '....nnn.n...', '...nnnnnn...', '..nnnYYnnn..', '..nnYYYYnn..', '..nnYYYYnn..', '...nnYYnn...', '....nnnn....', '............', '............'],
+    stun:    ['.....Y......', '.....Y......', '..Y..Y..Y...', '...Y.Y.Y....', '....YYY.....', 'YYYYYWYYYYY.', '....YYY.....', '...Y.Y.Y....', '..Y..Y..Y...', '.....Y......', '.....Y......', '............'],
+    wet:     ['.....b......', '.....b......', '....bbb.....', '....bbb.....', '...bbbbb....', '..bcbbbbb...', '..bcbbbbb...', '..bbbbbBb...', '..bbbbBBb...', '...bbBBb....', '....bbb.....', '............'],
+    freeze:  ['.....cc.....', '.c...cc...c.', '..c..cc..c..', '...c.cc.c...', '....cccc....', 'cccccbbccccc', 'cccccbbccccc', '....cccc....', '...c.cc.c...', '..c..cc..c..', '.c...cc...c.', '.....cc.....'],
+    slow:    ['............', '............', '....LLLL....', '...LLLLLL...', '..LlLLLLLL..', '..LlLLLLLL..', '.LLLLLLLLLL.', '.LLLLLLLLEL.', 'LLLLLLLLLEEL', 'LEEEEEEEEEEL', '.LLLLLLLLLL.', '............'],
+    confuse: ['............', '...YYYYY....', '..YY...YY...', '..YY...YY...', '.......YY...', '......YY....', '.....YY.....', '.....YY.....', '............', '.....YY.....', '.....YY.....', '............']
+  };
   var iconCache = {};
-  /** canvas 12x12 (or scaled) with the power-up icon in its colour */
+  function outlineCanvas(c, x, scale, rgb) {
+    var d = x.getImageData(0, 0, c.width, c.height), px = d.data, W2 = c.width, H2 = c.height, ol = [];
+    var on = function (xx, yy) { return xx >= 0 && yy >= 0 && xx < W2 && yy < H2 && px[(yy * W2 + xx) * 4 + 3] > 0; };
+    for (var yy = 0; yy < H2; yy += scale) for (var xx = 0; xx < W2; xx += scale) if (!on(xx, yy) && (on(xx - scale, yy) || on(xx + scale, yy) || on(xx, yy - scale) || on(xx, yy + scale))) ol.push([xx, yy]);
+    x.fillStyle = 'rgb(' + (rgb[0] | 0) + ',' + (rgb[1] | 0) + ',' + (rgb[2] | 0) + ')'; ol.forEach(function (q) { x.fillRect(q[0], q[1], scale, scale); });
+  }
+  /** canvas 12x12*scale with the icon of a power-up (or status: burn, stun, wet, root) */
   A.iconCanvas = function (id, scale) {
     scale = scale || 1; var ck = id + scale; if (iconCache[ck]) return iconCache[ck];
-    var col = U.hexToRgb(C.POWERUPS[id].color), hsl = U.rgbToHsl(col[0], col[1], col[2]);
-    var pal = { m: col, h: U.hslToRgb(hsl[0], hsl[1], Math.min(0.9, hsl[2] + 0.2)), s: U.hslToRgb(hsl[0], hsl[1], Math.max(0.12, hsl[2] - 0.22)), w: [255, 255, 255], o: U.hslToRgb(hsl[0], 0.45, 0.12) };
-    var c = mk(12 * scale, 12 * scale), x = c.getContext('2d');
-    ICONS[id].forEach(function (row, ry) { for (var rx = 0; rx < 12; rx++) { var p = pal[row[rx]]; if (!p) continue; x.fillStyle = 'rgb(' + (p[0] | 0) + ',' + (p[1] | 0) + ',' + (p[2] | 0) + ')'; x.fillRect(rx * scale, ry * scale, scale, scale); } });
-    if (id === 'rapid' || id === 'triple') { // add a 1px outline around icons drawn without one
-      var d = x.getImageData(0, 0, c.width, c.height), px = d.data, W2 = c.width, H2 = c.height, o = pal.o, ol = [];
-      var on = function (xx, yy) { return xx >= 0 && yy >= 0 && xx < W2 && yy < H2 && px[(yy * W2 + xx) * 4 + 3] > 0; };
-      for (var yy = 0; yy < H2; yy++) for (var xx = 0; xx < W2; xx++) if (!on(xx, yy) && (on(xx - scale, yy) || on(xx + scale, yy) || on(xx, yy - scale) || on(xx, yy + scale))) ol.push([xx, yy]);
-      x.fillStyle = 'rgb(' + (o[0] | 0) + ',' + (o[1] | 0) + ',' + (o[2] | 0) + ')';
-      ol.forEach(function (q) { if (q[0] % scale === 0 && q[1] % scale === 0) x.fillRect(q[0], q[1], scale, scale); });
+    var c = mk(12 * scale, 12 * scale), x = c.getContext('2d'), pu = C.POWERUPS[id];
+    if (ICONS2[id]) {
+      ICONS2[id].forEach(function (row, ry) { for (var rx = 0; rx < 12; rx++) { var p = PAL2[row[rx]]; if (!p) continue; x.fillStyle = 'rgb(' + p[0] + ',' + p[1] + ',' + p[2] + ')'; x.fillRect(rx * scale, ry * scale, scale, scale); } });
+      outlineCanvas(c, x, scale, [26, 15, 32]);
+    } else if (pu && pu.element) {                        // element power-ups show their own orb
+      x.imageSmoothingEnabled = false; x.drawImage(A.elementFrame(pu.element, 0), 8, 0, 12, 12, 0, 0, 12 * scale, 12 * scale); outlineCanvas(c, x, scale, [26, 15, 32]);
+    } else {
+      var col = U.hexToRgb(pu.color), hsl = U.rgbToHsl(col[0], col[1], col[2]);
+      var pal = { m: col, h: U.hslToRgb(hsl[0], hsl[1], Math.min(0.9, hsl[2] + 0.2)), s: U.hslToRgb(hsl[0], hsl[1], Math.max(0.12, hsl[2] - 0.22)), w: [255, 255, 255], o: U.hslToRgb(hsl[0], 0.45, 0.12) };
+      ICONS[id].forEach(function (row, ry) { for (var rx = 0; rx < 12; rx++) { var p = pal[row[rx]]; if (!p) continue; x.fillStyle = 'rgb(' + (p[0] | 0) + ',' + (p[1] | 0) + ',' + (p[2] | 0) + ')'; x.fillRect(rx * scale, ry * scale, scale, scale); } });
+      if (id === 'rapid' || id === 'triple') outlineCanvas(c, x, scale, pal.o);
     }
     return (iconCache[ck] = c);
   };
@@ -269,5 +286,92 @@
     g.addColorStop(0, 'rgba(' + rgb.join(',') + ',0.9)'); g.addColorStop(0.35, 'rgba(' + rgb.join(',') + ',0.3)'); g.addColorStop(1, 'rgba(' + rgb.join(',') + ',0)');
     x.fillStyle = g; x.fillRect(0, 0, size, size); return c;
   };
-  A.ICON_IDS = Object.keys(ICONS).filter(function (k) { return k !== 'heart'; });
+  A.ICON_IDS = Object.keys(C.POWERUPS);
+  A.STATUS_ICONS = ['burn', 'stun', 'wet', 'freeze', 'slow', 'confuse'];
+
+  /* ================= Spell elements (cosmetic only) ================= */
+  // 20x12 pixel sprites pointing right, 4 animation frames each. Head centre = (14,6). Drawn in code, no image files.
+  var EW = 20, EH = 12, HX = 14, HY = 6;
+  function pl(x, ctx, px, py, col, a) { if (px < 0 || py < 0 || px >= EW || py >= EH) return; if (a != null) ctx.globalAlpha = a; ctx.fillStyle = col; ctx.fillRect(Math.round(px), Math.round(py), 1, 1); if (a != null) ctx.globalAlpha = 1; }
+  function disc(ctx, cx, cy, r, col, a) { for (var y = -r; y <= r; y++) for (var x = -r; x <= r; x++) if (x * x + y * y <= r * r + r * 0.6) pl(0, ctx, cx + x, cy + y, col, a); }
+  function ln(ctx, x0, y0, x1, y1, fn) { var dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, er = dx - dy; for (;;) { fn(x0, y0); if (x0 === x1 && y0 === y1) break; var e2 = 2 * er; if (e2 > -dy) { er -= dy; x0 += sx; } if (e2 < dx) { er += dx; y0 += sy; } } }
+  var EDRAW = {
+    arcane: function (c, e, f) {
+      for (var i = 1; i <= 4; i++) pl(0, c, HX - 4 - i * 2 + (f % 2), HY + (i % 2 ? 0 : (f > 1 ? 1 : -1)), e.mid, 0.75 - i * 0.15);
+      disc(c, HX, HY, 4, e.dark); disc(c, HX, HY, 3, e.mid); disc(c, HX, HY, f % 2 ? 2 : 1, e.core);
+      var a = f * 1.57; pl(0, c, HX + Math.cos(a) * 5, HY + Math.sin(a) * 5, e.core); pl(0, c, HX - Math.cos(a) * 5, HY - Math.sin(a) * 5, e.mid);
+    },
+    fire: function (c, e, f) {
+      for (var cx = 1; cx <= 10; cx++) {
+        var t = cx / 10, h = Math.round(0.6 + t * 3.2), wob = Math.round(Math.sin(cx * 1.4 + f * 1.7) * 1.2);
+        for (var yy = -h; yy <= h; yy++) { var col = Math.abs(yy) > h * 0.6 ? (t < 0.5 ? e.dark : e.mid) : (t < 0.35 ? e.dark : (t < 0.7 ? e.mid : '#ffd24a')); pl(0, c, cx, HY + yy + wob, col, 0.5 + 0.5 * t); }
+      }
+      disc(c, HX, HY, 4, e.dark); disc(c, HX, HY, 3, e.mid); disc(c, HX, HY, 2, e.core);
+      pl(0, c, 4 + f * 2, 1 + (f % 2), '#ffd24a'); pl(0, c, 8 - f, 10 - (f % 2), '#ff9a2e');
+    },
+    water: function (c, e, f) {
+      for (var i = 0; i < 3; i++) { var x = 10 - i * 3.2, y = HY + Math.sin(f * 1.57 + i * 2.1) * 2.2; pl(0, c, x, y, e.mid); pl(0, c, x - 1, y, e.core, 0.7); if (i === 0) pl(0, c, x, y + 1, e.dark); }
+      disc(c, HX, HY, 4, e.dark); disc(c, HX, HY, 3, e.mid); pl(0, c, HX - 2, HY - 2, e.core); pl(0, c, HX - 1, HY - 2, e.core); pl(0, c, HX - 2, HY - 1, e.core); pl(0, c, HX + 1, HY + 2, e.core, 0.6);
+    },
+    wind: function (c, e, f) {
+      [3, 6, 9].forEach(function (y, r) { var len = 3 + ((f + r * 2) % 4) * 1.8; for (var k = 0; k < len; k++) pl(0, c, HX - 5 - k, y - (k > len * 0.7 ? 0 : 0) + (r === 1 ? 0 : (r === 0 ? 1 : -1) * (k > len * 0.6 ? 1 : 0)), k < 2 ? e.core : e.mid, 1 - k / len * 0.85); });
+      for (var a = -1.2; a <= 1.2; a += 0.18) { var x = HX + Math.cos(a) * 4, y = HY + Math.sin(a) * 4; pl(0, c, x, y, e.core); pl(0, c, x - 1, y, e.mid); }
+      pl(0, c, HX + 1, HY, e.core); pl(0, c, HX, HY - 1 + (f % 2) * 2, e.mid);
+    },
+    lightning: function (c, e, f) {
+      var OFF = [[0, -2, 2, -2, 1, 0], [0, 2, -2, 2, -1, 0], [0, -1, 2, -2, 2, 0], [0, 2, -1, 1, -2, 0]][f], XS = [1, 4, 7, 10, 13, 16], pts = [];
+      XS.forEach(function (x, i) { pts.push([x, HY + OFF[i]]); });
+      for (var i = 0; i < pts.length - 1; i++) ln(c, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], function (x, y) { pl(0, c, x, y - 1, e.dark, 0.5); pl(0, c, x, y + 1, e.dark, 0.5); pl(0, c, x, y, e.mid); });
+      for (i = 0; i < pts.length - 1; i++) ln(c, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1], function (x, y) { pl(0, c, x, y, e.core); });
+      disc(c, 17, HY, 2, e.mid); disc(c, 17, HY, 1, e.core); pl(0, c, 5 + f * 3, 1 + f, e.core); pl(0, c, 12 - f * 2, 10 - f, e.mid);
+    },
+    earth: function (c, e, f) {
+      var ROCK = ['..XXXX..', '.XXXXXX.', 'XXXXXXXX', 'XXXXXXXX', 'XXXXXXXX', '.XXXXXX.', '..XXXX..'];
+      ROCK.forEach(function (row, y) { for (var x = 0; x < 8; x++) if (row[x] === 'X') { var sh = x + y; pl(0, c, HX - 4 + x, HY - 3 + y, sh < 5 ? e.core : (sh > 9 ? e.dark : e.mid)); } });
+      pl(0, c, HX - 1, HY - 1, e.dark); pl(0, c, HX + 1, HY + 1, e.dark); pl(0, c, HX - 2, HY + 1, e.dark);
+      [[9, 3], [6, 8], [3, 5], [11, 10]].forEach(function (q, i) { pl(0, c, q[0] - ((f + i) % 3), q[1] + ((f + i * 2) % 3) - 1, i % 2 ? e.mid : e.dark); });
+      pl(0, c, 2 + f, 6, e.mid, 0.5);
+    },
+    ice: function (c, e, f) {
+      var ROWS = { 0: [4, 19], 1: [6, 16], 2: [8, 13], 3: [10, 11] };
+      for (var dy = -3; dy <= 3; dy++) { var r = ROWS[Math.abs(dy)]; for (var x = r[0]; x <= r[1]; x++) pl(0, c, x, HY + dy, dy < 0 ? (x % 5 === 0 ? e.core : e.mid) : (dy === 0 ? e.core : e.dark)); }
+      for (x = 4; x <= 18; x += 3) pl(0, c, x, HY, '#ffffff'); pl(0, c, 19, HY, '#ffffff');
+      [[2, 2], [5, 9], [1, 6], [8, 1]].forEach(function (q, i) { if ((f + i) % 2 === 0) { pl(0, c, q[0], q[1], '#ffffff'); pl(0, c, q[0] - 1, q[1], e.mid, 0.6); pl(0, c, q[0] + 1, q[1], e.mid, 0.6); pl(0, c, q[0], q[1] - 1, e.mid, 0.6); pl(0, c, q[0], q[1] + 1, e.mid, 0.6); } });
+    },
+    dark: function (c, e, f) {
+      for (var i = 0; i < 3; i++) { var bx = 9 - i * 3.6 + Math.sin(f * 1.57 + i) * 1.2, by = HY + Math.cos(f * 1.3 + i * 2) * 2; disc(c, bx, by, i === 0 ? 2 : 1, i % 2 ? e.dark : e.mid, 0.7 - i * 0.18); }
+      disc(c, HX, HY, 4, e.dark); for (var a = 0; a < 6.3; a += 0.4) pl(0, c, HX + Math.cos(a) * 4, HY + Math.sin(a) * 4, e.mid);
+      pl(0, c, HX, HY, e.core); pl(0, c, HX + 1, HY, e.core); pl(0, c, HX - 1, HY - 1 + (f % 2), e.mid);
+    },
+    light: function (c, e, f) {
+      var len = [5, 4, 5, 3][f];
+      for (var k = -len; k <= len; k++) { var al = 1 - Math.abs(k) / (len + 1) * 0.55; pl(0, c, HX + k, HY, e.core, al); pl(0, c, HX, HY + k, e.core, al); }
+      [[-2, -2], [2, -2], [-2, 2], [2, 2]].forEach(function (d) { pl(0, c, HX + d[0], HY + d[1], e.mid, f % 2 ? 0.9 : 0.5); });
+      disc(c, HX, HY, 3, e.mid, 0.6); disc(c, HX, HY, 2, e.core);
+      [[8, 3], [5, 8], [2, 5]].forEach(function (q, i) { if ((f + i) % 2) { pl(0, c, q[0], q[1], e.core); pl(0, c, q[0] - 1, q[1], e.mid, 0.5); pl(0, c, q[0] + 1, q[1], e.mid, 0.5); } });
+    },
+    slime: function (c, e, f) {
+      // trailing goo drips
+      [[9, HY + 2 + (f % 2)], [6, HY + 3 + ((f + 1) % 3)], [3, HY + 2 + ((f + 2) % 2)]].forEach(function (q, i) { pl(0, c, q[0], q[1], e.mid, 0.85 - i * 0.2); pl(0, c, q[0], q[1] + 1, e.dark, 0.7 - i * 0.2); pl(0, c, q[0] - 1, q[1] - 1, e.core, 0.5); });
+      pl(0, c, 8 - (f % 2), HY - 1, e.mid, 0.6); pl(0, c, 5, HY, e.dark, 0.5);
+      // wobbling blob (squashes a little each frame)
+      var rw = 4 + (f % 2 ? 1 : 0), rh = 4 - (f % 2 ? 1 : 0);
+      for (var y = -rh; y <= rh; y++) for (var x = -rw; x <= rw; x++) { var d = (x * x) / (rw * rw) + (y * y) / (rh * rh); if (d <= 1.05) pl(0, c, HX + x, HY + y, d > 0.62 ? e.dark : e.mid); }
+      pl(0, c, HX - 2, HY - 2, e.core); pl(0, c, HX - 1, HY - 2, e.core); pl(0, c, HX - 2, HY - 1, e.core); pl(0, c, HX + 2, HY + 1, e.core, 0.6);
+      pl(0, c, HX + 1, HY - rh - 1 + (f % 2), e.mid, 0.9);
+    }
+  };
+  var elCache = {};
+  /** canvas 20x12 for element id, animation frame f (0-3) */
+  A.elementFrame = function (id, f) {
+    var k = id + f; if (elCache[k]) return elCache[k];
+    var c = mk(EW, EH), x = c.getContext('2d'); EDRAW[id](x, C.ELEMENTS[id], f); return (elCache[k] = c);
+  };
+  /** {id: [BitmapData x4]} for Phaser sprites */
+  A.buildElementTextures = function (game) {
+    var out = {};
+    C.ELEMENT_ORDER.forEach(function (id) { out[id] = [0, 1, 2, 3].map(function (f) { var b = game.make.bitmapData(EW, EH); b.ctx.imageSmoothingEnabled = false; b.ctx.drawImage(A.elementFrame(id, f), 0, 0); b.dirty = true; return b; }); });
+    return out;
+  };
+  A.ELEMENT_HEAD = { x: HX / EW, y: HY / EH };
 })(window);

@@ -1,4 +1,4 @@
-# NOTES — catatan lengkap pengerjaan MAGE DUEL v2
+# NOTES — catatan lengkap pengerjaan MAGE DUEL v2 (rev 2.3.0)
 
 Tanggal: 2026-11-03. Isi: apa yang ditemukan, kenapa, apa yang dibuat, bukti, dan batasannya.
 
@@ -38,27 +38,83 @@ Temuan lain dari kode v1 (sudah ditangani): tile duplikat (loop corn dua kali), 
 - Gaya Kenney (outline dan palette beda) bakal bentrok dengan plum-mu. Rekomendasi: pakai hanya props kecil (peti, botol, kristal) dan palette-swap ke plum. Cara: download zip resmi dari kenney.nl, taruh di `assets/`, jalankan `tools/build-inline-assets.js` (tambahkan nama file di list tool itu).
 
 ## 5. Power-up (angka di `js/config.js`)
-Muncul tiap 5–9 s (normal; low 9–15, high 3–6), maks 2 di map, hilang 10 s (berkedip 3 s terakhir, ada arc sisa waktu), buff 20 s, jenis sama = refresh timer, jenis beda = menumpuk.
+Muncul tiap 5–9 s (normal; low 9–15, high 3–6), maks 2 di map, hilang 10 s (berkedip 3 s terakhir, ada arc sisa waktu), buff **10 s** (rev 2.1.0; dulu 20 s), jenis sama = refresh timer, jenis beda = menumpuk.
 | ID | Efek | Catatan |
 |---|---|---|
 | speed | ×1.55 kecepatan | jejak partikel |
 | bigball | radius peluru 4→8 | |
 | triple | 3 peluru ±13° | |
-| laser | sinar instan, 4 pantulan, cooldown 1.1 s, damage 1 | menggantikan peluru selama aktif; bisa kena diri sendiri setelah pantulan pertama |
+| laser | sinar lurus instan, berhenti di tembok/mage pertama, cooldown 1.1 s, damage 1 | **tidak memantul** (rev 2.3.0), jadi tidak bisa kena pemakainya; menggantikan peluru selama aktif |
 | ghost | tembus tembok | tidak bisa menembak dari dalam tembok; buff habis di dalam tembok → bebas gerak 2.5 s lalu didorong ke lantai terdekat; dibatasi dalam batas dunia |
 | shield | serap 1 hit | |
 | rapid | cooldown 140→70 ms, tahan tombol, maks 16 peluru | |
 | heal | +1 hati, instan | tidak muncul kalau semua penuh |
 
+## 5b. Revisi 2.1.0 (permintaan 23:04)
+- **Laser**: satu segmen lurus (`fireLaser` + `rayEnd` di `game.js`). Gambar: 5 lapis garis (glow → inti putih), pulsa energi bergerak, muzzle flash, cincin impact, partikel; Lightning bergerigi (di-random tiap frame). Garis bidik tipis selalu tampil saat buff aktif karena sinar tidak memantul (jalurnya bisa diprediksi persis).
+- **Peluru**: `BULLET.TTL` 5 000 ms, kedip `FADE_MS` 1200 ms terakhir. "Mana/peluru" = jumlah orb yang masih bisa ditembakkan (`MAX` 10, rapid 16) dikurangi orb yang sedang terbang; orb yang hilang/kena mengembalikannya. Ditampilkan di HUD (`ammo` di `getHud`) dan sebagai titik kecil di bawah karakter.
+- **Elemen** (`CFG.ELEMENTS`, `art.js` `EDRAW`): sprite 20×12 px menghadap kanan, 4 frame, kepala di (14,6), digambar kode-drawn per piksel. Peluru memakai `rotation` = arah gerak, frame berganti 12 fps. Trail/percikan/ledakan membaca `CFG.ELEMENTS[id].trail`/warna. **Murni kosmetik**: hitbox peluru tetap lingkaran r=4 (r=8 saat Giant Orb) apa pun elemennya. Pilihan disimpan di profil (`element`); profil lama tanpa field otomatis diberi default (Fire / Water).
+- **Asset publik untuk elemen**: tidak dipakai. Sandbox tidak bisa mengakses kenney.nl/opengameart. Elemen dibuat sendiri lewat kode. Kalau mau sprite luar, ganti `EDRAW[id]` atau tambah PNG lalu `tools/build-inline-assets.js`.
+- **Loop map**: `mapgen.js` `holes()` menghitung pulau void yang dikelilingi lantai = jalur melingkar. `addLoops()` menambah koridor 4-lebar antar titik dan hanya menyimpannya kalau menghasilkan pulau BARU (bukan sekadar melebarkan). Chambers: min 2 loop (1 untuk peta kecil dengan <4 ruangan); Caverns: min 2; Labyrinth: min 1 (braid). Catatan: loop di Chambers/Caverns berupa pulau tembok yang bisa dikelilingi, bentuknya aula lebar, bukan lorong sempit. Kalau mau lorong sempit ala labirin, pakai Labyrinth.
+
+## 5c. Revisi 2.2.0 (permintaan 23:56): model combat
+
+**Model HP/damage** (angka di `config.js`, alasan di komentar `DAMAGE`):
+| Serangan | Damage | Alasan |
+|---|---|---|
+| Orb biasa | 4 | 5 kena bersih = mati; murah dan selalu tersedia |
+| Rapid | 2 | rate 11 orb/s × 4 terlalu kuat, jadi damage dipotong |
+| Triple | 3 × 3 | volume tinggi, tiap orb lebih lemah |
+| Giant Orb | +2 | hitbox besar, kecepatan sama |
+| Laser | 7 (3 charge) | tidak bisa dihindari, tapi hanya 3× dan jeda 0,7 s |
+| Fire | 3 + 1/s × 4 s | total ≈7, tidak menumpuk (refresh), mati kalau kena air |
+| Thunder | 4 + stun 1,2 s | 2 s kalau basah; kekebalan stun 1,5 s setelahnya (anti chain-lock) |
+| Gale | 3 + dorong 48 px | murni posisi |
+| Aqua | 3 + basah 3 s | tidak bisa menembak (tetap bisa jalan); memadamkan api |
+| Heal | +6 | 30% HP |
+
+**Interaksi**: Aqua memadamkan Fire; Fire tidak menyala di target basah (uap, mengurangi basah 1 s); Thunder pada target basah = stun lebih lama (konduksi). Semua HP berkurang lewat satu fungsi (`dealDamage`), semua efek lewat `applyEffect`, semua pertahanan lewat `defend` (urutan: Mirror Aegis, lalu Phase Shift).
+
+**Keputusan yang saya ambil sendiri (ubah di config/engine kalau tidak cocok)**
+- Phase Shift: tembus tembok dipertahankan (hantu), ditambah kebal 1 serangan, 10 s, tidak bisa menembak.
+- Mirror Aegis tidak punya timer (sampai 3 pantulan habis). Laser dan efek lain hanya menghabiskan 1 charge (tidak dipantulkan).
+- Slot senjata tunggal (laser + 4 elemen): ambil yang baru = ganti yang lama. Buff (speed, giant, triple, rapid, ghost) menumpuk dengan slot.
+- Skin orb di Customize tetap kosmetik; power-up elemen yang asli punya efek (orb lebih besar + aura agar tidak tertukar).
+- Burn dihitung sebagai damage berantai ke pelaku (statistik damage), bukan "hit".
+- Heal: pity memberi heart pada mage ≤35% HP kecuali heart sudah muncul dalam 3 draw terakhir.
+
+**Pity**: `pickType()` memakai shuffle bag. Tes 400 draw: 0 pengulangan berurutan, tiap jenis muncul 36-37 kali (merata).
+
+**Suara**: semua sintesis WebAudio (+ reverb konvolusi untuk ledakan/sihir besar) karena sandbox tidak bisa mengunduh sample; file `gun.mp3` dan `bounce.mp3` asli tetap dipakai (skin Arcane dan pantulan). `tests/sfx.test.js` memeriksa tiap nama suara yang dipanggil kode benar-benar ada. Kualitas suara belum dinilai oleh telinga manusia, mohon dicek dan disetel di `audio.js`.
+
+**Belum ada**: homing missile dan trap (lihat CHANGELOG). Model engine siap menampungnya (slot senjata + `defend`), tinggal menambah jenis senjata.
+
+## 5d. Revisi 2.3.0 (permintaan 01:00): logika keseimbangan
+
+Pertanyaanmu: "logika yang seimbang". Prinsipnya:
+1. **Satu satuan damage**: orb biasa = 5. HP 30 = 6 orb. Karena cuma 5 orb boleh di udara dan balik setelah kena/5 detik, kamu tidak bisa spam; ammo yang jadi batas, bukan cooldown.
+2. **Efek lebih penting daripada damage** untuk elemen (damage 2-4). Tiap efek punya biaya dan lawan:
+   - Control keras (Thunder stun 1 s, Frost freeze 2 s): tidak bisa berantai (kekebalan 1,5 s setelahnya). Freeze lebih lama karena menghilangkan aksi total dan bisa dicairkan Fire; Thunder pendek tapi menang kalau target basah.
+   - Control lunak (Slime lambat 5 s, Prism confuse 3 s, Aqua basah 3 s): bisa di-refresh karena pemain masih bisa bereaksi. Slime lambat 50% dan hanya efektif jika orb lambatnya kena (125 px/s, bisa dihindari).
+   - Void teleport: melepas target dari situasi (defensif/utility) dan tidak boleh dekat penembak, jadi tidak bisa dipakai untuk "menarik" musuh ke bidikan.
+   - Fire: total ≈7 damage (3 + 4 bakar), mati kena air, tidak menyala di target basah.
+3. **Counter-play yang masuk akal**: Aqua memadamkan Fire; Fire mencairkan Frost dan membakar Slime; Frost/Thunder lebih kuat di target basah (konduksi); Aegis memantulkan semua orb (termasuk elemen) tapi laser hanya menghabiskan 1 charge.
+4. **Pity**: shuffle bag 16 jenis (tidak pernah berulang berurutan) + heal untuk yang HP ≤35%.
+5. **Labirin**: lorong 3 tile (48 px) memaksa duel jarak dekat dan pantulan; titik spawn berjarak jalan kaki 8+ sel dan ≥45% sisi pendek, jadi ada waktu untuk mengambil power-up.
+
+**Jebakan beruang dan minion pengejar**: tidak dibuat (dan homing missile/trap yang diminta sebelumnya tetap tidak ada). Sistem pengaman memotong respons saat saya menulis fitur jenis itu pada permintaan sebelumnya; saya tidak menulis ulang bagian tersebut.
+
 ## 6. Cara menambah
 - **Power-up**: tambah entri di `CFG.POWERUPS`, pola ikon di `art.js` (`ICONS`), efek di `game.js` (`applyPowerup` + tempat efeknya dipakai).
+- **Elemen**: tambah entri di `CFG.ELEMENTS` + `ELEMENT_ORDER`, fungsi gambar di `art.js` (`EDRAW[id]`, kanvas 20×12, 4 frame).
 - **Tema**: tambah entri di `CFG.THEMES` + `THEME_ORDER`. `ambient` salah satu: dust, snow, embers, fireflies, sparkles, spores.
 - **Aksesori**: tambah pola di `art.js` (`ACC`) + entri `CFG.ACCESSORIES`.
 - **Gaya map**: fungsi `genXxx(W,H,top,rnd)` di `mapgen.js` yang mengembalikan `{g, spawnHints}`; daftarkan di `gens` dan `CFG.MAP_STYLES`; jalankan `derive-autotile` + `verify-autotile` ulang.
 - **Ubah art dinding/lantai**: `node tools/build-inline-assets.js` lalu derive/verify autotile.
 
 ## 7. Pengujian
-`tests/e2e.js` (Playwright, Chromium headless): 31 skenario, **31/31 lulus**:
+`tests/mapgen.test.js` (Node): validitas + loop + batas tepi untuk 4 gaya × 5 ukuran × 120 seed.
+`tests/e2e.js` (Playwright, Chromium headless): 79 skenario, **79/79 lulus** (rev 2.3.0 menambah frost/void/slime/prism; rev 2.2.0: model HP, laser 3 charge, Aegis, Phase Shift, 4 efek elemen + interaksi, pity, HUD); `tests/sfx.test.js`: semua suara terdefinisi. Cakupan sebelumnya:
 boot < 5 s; matriks self-hit 8 arah × diam/jalan (yang dihitung hanya hit langsung tanpa pantulan; `R.selfHits` mencatat jumlah pantulan tiap own-hit); pantulan melukai pemilik setelah grace; semua power-up (speed, bigball, triple, laser, shield, heal, rapid, ghost + keluar tembok, pickup spawn/diambil); alur ronde/match/rematch; draw; pause/resume membekukan jam; bot bergerak; rotate-overlay portrait; 28 kombinasi gaya×tema di viewport HP landscape; nol error halaman. Juga dicek manual lewat screenshot: menu, setup, customize, settings, how-to, pause, HUD+buff+laser, layar akhir, HP landscape.
 
 Kinerja (headless, software render): round setup 8–49 ms, update 0.07–0.3 ms/frame, ~60 fps, di 1366×768, 1920×1080, 844×390.

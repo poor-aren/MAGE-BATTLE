@@ -18,8 +18,9 @@ Dibuat dari game **MAGE-BATTLE** (clone TankTrouble) dengan asset pixel 16×16 m
 
 ## Fitur
 - Map **selalu 1 layar** (laptop maupun HP landscape): ukuran dihitung dari rasio layar, tanpa scroll/zoom-out.
-- 4 gaya map (Labyrinth, Chambers, Caverns, Colosseum) × 7 tema warna (Crypt, Frostkeep, Emberhall, Mossgrove, Voidspire, Sunscar, Blightmire).
-- 8 power-up: Swift Boots, Giant Orb, Triple Cast, Arcane Laser, Phase Shift, Aegis, Rapid Cast, Vital Heart. Muncul 10 detik, buff 20 detik.
+- 4 gaya map (Labyrinth sungguhan dengan jalan buntu, Chambers, Caverns, Colosseum), ukuran S/M/L × 7 tema warna (Crypt, Frostkeep, Emberhall, Mossgrove, Voidspire, Sunscar, Blightmire).
+- 16 power-up. Buff 10 detik: Swift Boots, Giant Orb, Triple Cast, Rapid Cast, Phase Shift. Sampai habis dipakai: Mirror Aegis (pantul 3 orb), Arcane Laser (3 tembakan lurus), Vital Heart (+8 HP), dan 8 orb elemen sekali tembak: Fire (terbakar), Thunder (stun 1 s), Gale (dorong), Aqua (basah, tidak bisa menembak), Frost (beku 2 s), Void (teleport), Slime (lambat 5 s, orb lambat yang tidak hilang), Prism (arah terbalik 3 s). Pity: jenis sama tidak muncul berurutan.
+- HP 30, maksimal 5 orb di udara, damage berbeda per serangan (tabel di docs/NOTES.md). 10 skin orb kosmetik di Customize.
 - Kustomisasi karakter: warna badan (13 preset + slider hue/saturasi), warna aksen, 7 aksesori, nama.
 - Mode 2 pemain atau lawan Bot.
 - Menu, setup, settings, how-to, pause, layar akhir ronde/match dengan statistik. Pengaturan tersimpan (localStorage).
@@ -38,7 +39,7 @@ js/mqtt.js            controller ESP32 opsional
 js/autotile-data.js   GENERATED (tools/derive-autotile.js)
 js/assets-inline.js   GENERATED (tools/build-inline-assets.js)
 assets/               PNG/MP3 asli kamu (sumber kebenaran)
-tests/e2e.js          tes end-to-end headless     tests/art-preview.html  galeri art
+tests/e2e.js          tes end-to-end headless  tests/sfx.test.js  cek semua suara ada  tests/mapgen.test.js  tes generator map (Node)     tests/art-preview.html  galeri art
 tools/                derive/verify autotile, build inline assets, kode legacy v1
 docs/NOTES.md         catatan lengkap (root cause, keputusan, cara extend, keterbatasan)
 docs/CHANGELOG.md

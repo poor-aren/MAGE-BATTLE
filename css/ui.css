@@ -139,7 +139,7 @@ input.hue { background: linear-gradient(90deg, #f33, #fc3, #6f3, #3fc, #36f, #c3
 
 /* ---------- Toasts / banner ---------- */
 #toasts { position: absolute; inset: 0; pointer-events: none; z-index: 16; }
-.toast { position: absolute; top: clamp(62px, 11vh, 110px); display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 10px; background: rgba(15,8,20,.85); border: 1px solid var(--c); color: var(--c);
+.toast { position: absolute; top: calc(var(--hudpx, 100px) + 4px); display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 10px; background: rgba(15,8,20,.85); border: 1px solid var(--c); color: var(--c);
   font-family: var(--font-pixel); font-size: clamp(7px, 1.3vh, 10px); letter-spacing: 1px; box-shadow: 0 0 22px color-mix(in srgb, var(--c) 40%, transparent); animation: toast 1.9s ease forwards; white-space: nowrap; }
 .toast img { width: 22px; height: 22px; image-rendering: pixelated; } .toast.l { left: clamp(8px, 1.6vw, 22px); } .toast.r { right: clamp(8px, 1.6vw, 22px); }
 @keyframes toast { 0% { transform: translateY(-10px) scale(.8); opacity: 0; } 12% { transform: none; opacity: 1; } 80% { opacity: 1; } 100% { transform: translateY(8px); opacity: 0; } }
@@ -187,3 +187,21 @@ table.stats td { padding: 6px 8px; border-top: 1px solid rgba(233,196,106,.12); 
 }
 #touch.solo #fire-0 { left: auto; right: 4vw; } #touch.solo #fire-1, #touch.solo #stick-1 { display: none; }
 .toast-ico { display: inline-block; }
+
+/* ---------- ammo / laser charge in HUD ---------- */
+.ammo { display: flex; align-items: center; gap: 6px; min-height: 10px; } .hud-card.right .ammo { flex-direction: row-reverse; }
+.pips { display: flex; gap: 2px; flex-wrap: nowrap; } .pip { width: 6px; height: 6px; border-radius: 2px; background: var(--el); box-shadow: 0 0 5px var(--el); transition: opacity .15s, transform .15s; } .pip.off { opacity: .18; box-shadow: none; transform: scale(.7); }
+.lcd { width: 84px; height: 7px; border-radius: 4px; background: rgba(255,255,255,.12); overflow: hidden; border: 1px solid color-mix(in srgb, var(--el) 60%, transparent); } .lcd i { display: block; height: 100%; width: var(--w, 0%); background: var(--el); transition: width .1s linear; } .lcd.ready i { box-shadow: 0 0 8px var(--el); animation: pulse .7s infinite; }
+.ammo-n { font-family: var(--font-pixel); font-size: clamp(5px, .9vh, 7px); color: var(--el); letter-spacing: .5px; white-space: nowrap; }
+/* ---------- element picker ---------- */
+.elgrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; } .elgrid button { padding: 3px; border-radius: 8px; cursor: pointer; border: 2px solid rgba(255,255,255,.12); background: rgba(0,0,0,.35); transition: transform .1s, border-color .15s; }
+.elgrid button:hover { transform: translateY(-1px); border-color: rgba(233,196,106,.6); } .elgrid button.on { border-color: #fff; box-shadow: 0 0 0 2px var(--gold), 0 0 12px rgba(233,196,106,.5); } .elgrid canvas { width: 100%; height: auto; display: block; image-rendering: pixelated; }
+.spellprev { width: 100%; height: 30px; margin-top: 6px; border-radius: 6px; background: rgba(0,0,0,.3); image-rendering: pixelated; } .elname { display: block; text-align: center; font-family: var(--font-pixel); font-size: 8px; letter-spacing: 1.5px; margin-top: 4px; }
+
+/* ---------- HP bar + status chips (v2.2) ---------- */
+.hpbar { position: relative; width: clamp(120px, 15vw, 190px); height: clamp(11px, 1.9vh, 16px); border-radius: 6px; background: rgba(0,0,0,.55); border: 1px solid rgba(255,255,255,.18); overflow: hidden; }
+.hpbar i { position: absolute; inset: 0 auto 0 0; width: 100%; background: linear-gradient(180deg, #7dffb0, #2fbf6a); transition: width .25s ease-out; }
+.hpbar.mid i { background: linear-gradient(180deg, #ffe27a, #e0a82a); } .hpbar.low i { background: linear-gradient(180deg, #ff8a9a, #d6304f); animation: pulse .6s infinite; }
+.hpbar b { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--font-pixel); font-size: clamp(5px, .95vh, 8px); color: #fff; text-shadow: 0 1px 0 #000, 0 0 3px #000; letter-spacing: .5px; }
+.hpbar.hit { animation: hpflash .26s; } @keyframes hpflash { 40% { box-shadow: 0 0 0 2px #fff, 0 0 12px #ff4d6d; filter: brightness(1.5); } }
+.chip.status { background: color-mix(in srgb, var(--c) 18%, rgba(0,0,0,.55)); }

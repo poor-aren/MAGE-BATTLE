@@ -27,9 +27,18 @@
       FX.add(x, y, Math.cos(a) * s, Math.sin(a) * s, life * (0.6 + Math.random() * 0.6), size * (0.6 + Math.random() * 0.8), U.pick(colors), opts);
     }
   };
-  FX.sparks = function (x, y, nx, ny, color) { // wall-bounce sparks, thrown away from the wall
+  FX.sparks = function (x, y, nx, ny, cols) { // wall-bounce sparks, thrown away from the wall. cols = [colourA, colourB]
     for (var i = 0; i < 6; i++) { var a = Math.atan2(ny, nx) + (Math.random() - 0.5) * 2.2, s = 40 + Math.random() * 80;
-      FX.add(x, y, Math.cos(a) * s, Math.sin(a) * s, 0.25 + Math.random() * 0.2, 2, i % 2 ? '#ffffff' : color, { drag: 0.9 }); }
+      FX.add(x, y, Math.cos(a) * s, Math.sin(a) * s, 0.25 + Math.random() * 0.2, 2, cols[i % 2], { drag: 0.9 }); }
+  };
+  /** one trail particle for a spell element (look defined in CFG.ELEMENTS[id].trail) */
+  FX.trail = function (el, x, y) {
+    var t = C.ELEMENTS[el].trail, sp = t.spread || 14;
+    FX.add(x + (Math.random() - 0.5) * 3, y + (Math.random() - 0.5) * 3, (Math.random() - 0.5) * sp, t.vy + (Math.random() - 0.5) * sp * 0.5, t.life * (0.7 + Math.random() * 0.6), t.size * (0.7 + Math.random() * 0.6), U.pick(t.c), { grav: t.grav, drag: t.drag });
+  };
+  FX.elBurst = function (el, x, y, n, speed, extra) {
+    var e = C.ELEMENTS[el], cols = [e.core, e.mid, e.dark, e.glow].concat(extra || []), g = (el === 'earth' || el === 'water' || el === 'poison') ? 110 : (el === 'fire' ? -40 : 0);
+    FX.burst(x, y, n, speed, 0.5, 3, cols, { drag: 0.92, grav: g });
   };
   FX.shake = function (power, ms) { if (shakeOn && game && game.camera) game.camera.shake(power, ms, true, Phaser.Camera.SHAKE_BOTH, true); };
   FX.update = function (dt) {

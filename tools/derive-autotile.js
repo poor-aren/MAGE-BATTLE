@@ -84,7 +84,7 @@ function synth(seed) {
 for (let n = 0; n < Math.max(8, N / 3); n++) runOn(synth(n + 1));
 // 3) every new generator style at several screen sizes (these are the maps the game will actually render)
 globalThis.MD = {}; require('../js/util.js'); const MG = require('../js/mapgen.js');
-const SIZES = [[64, 36], [56, 28], [64, 28], [80, 40], [48, 30]];
+const SIZES = [[64, 36], [88, 50], [112, 63], [64, 28], [48, 30]];
 const PER = Math.max(3, Math.floor(N / 6));
 for (const [w, h] of SIZES) for (const style of ['maze', 'rooms', 'cave', 'arena']) for (let k = 0; k < PER; k++) {
   const m = MG.generate({ tilesX: w, tilesY: h, style, seed: 1000 + k * 17 });

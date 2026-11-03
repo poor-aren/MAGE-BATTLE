@@ -10,6 +10,8 @@
   /* ================= init ================= */
   UI.init = function () {
     settings = S.getMerged('settings', C.DEFAULT_SETTINGS); profiles = S.getMerged('profiles', { list: C.DEFAULT_PROFILES }).list; matchOpts = S.getMerged('match', C.DEFAULT_MATCH);
+    profiles.forEach(function (pr, i) { if (C.ELEMENT_RENAMES[pr.element]) pr.element = C.ELEMENT_RENAMES[pr.element]; if (!C.ELEMENTS[pr.element]) pr.element = C.DEFAULT_PROFILES[i].element; });
+    if ([30, 40, 50].indexOf(matchOpts.hp) < 0) matchOpts.hp = C.PLAYER.HP;   // old saves stored hearts (3-5) or the 20-HP default
     $('ver').textContent = C.VERSION; doc.body.classList.toggle('reduced', !!settings.reducedMotion);
     doc.addEventListener('click', function (e) {
       var b = e.target.closest && e.target.closest('[data-go]'); AU.resume();
@@ -94,7 +96,7 @@
   }
   function buildSetup() {
     seg('seg-mode', [{ v: '2p', l: '2 PLAYERS' }, { v: 'bot', l: 'VS BOT' }], 'mode');
-    seg('seg-rounds', [{ v: 3, l: '3' }, { v: 5, l: '5' }, { v: 7, l: '7' }], 'rounds'); seg('seg-hp', [{ v: 3, l: '3' }, { v: 4, l: '4' }, { v: 5, l: '5' }], 'hp');
+    seg('seg-rounds', [{ v: 3, l: '3' }, { v: 5, l: '5' }, { v: 7, l: '7' }], 'rounds'); seg('seg-hp', [{ v: 30, l: '30' }, { v: 40, l: '40' }, { v: 50, l: '50' }], 'hp');
     seg('seg-powerups', [{ v: 'off', l: 'OFF' }, { v: 'low', l: 'LOW' }, { v: 'normal', l: 'NORM' }, { v: 'high', l: 'HIGH' }], 'powerups');
     seg('seg-size', [{ v: 'small', l: 'S' }, { v: 'medium', l: 'M' }, { v: 'large', l: 'L' }], 'size');
     var cs = $('cards-style'); cs.innerHTML = '';
@@ -121,7 +123,7 @@
   function beginMatchUi() {
     $('arena').classList.add('on'); $('vignette').classList.add('on'); $('hud').classList.remove('hidden'); $('bg').style.display = 'none'; bgRun = false; heroRun = false; custRun = false;
     SCREENS.forEach(function (s) { hide(s); }); hideOv('ov-round'); hideOv('ov-match'); hideOv('ov-pause'); clearTimeout(advTimer); confRun = false;
-    buildHud(); E.show(); E.hudPx = Math.max(52, $('hud').offsetHeight + 6); IN.setActive(true);
+    buildHud(); E.show(); E.hudPx = Math.max(52, $('hud').offsetHeight + 30); doc.documentElement.style.setProperty('--hudpx', E.hudPx + 'px'); IN.setActive(true);
     var touch = U.isTouch(); $('touch').classList.toggle('hidden', !touch); $('touch').classList.toggle('solo', matchOpts.mode === 'bot');
     if (doc.activeElement && doc.activeElement.blur) doc.activeElement.blur();
   }
@@ -150,23 +152,42 @@
     [0, 1].forEach(function (s) {
       var card = $('hud-p' + (s + 1)); card.innerHTML = ''; card.style.setProperty('--pc', profiles[s].accent);
       var pf = el('div', 'pf'); pf.appendChild(portrait(profiles[s])); var info = el('div', 'info'), nm = el('div', 'nm'); nm.textContent = (matchOpts.mode === 'bot' && s === 1) ? 'BOT' : profiles[s].name;
-      var hearts = el('div', 'hearts'), chips = el('div', 'chips'); info.appendChild(nm); info.appendChild(hearts); info.appendChild(chips); card.appendChild(pf); card.appendChild(info);
-      hudRefs[s] = { hearts: hearts, chips: chips, chipMap: {}, hp: -1, max: 0 };
+      var hp = el('div', 'hpbar', '<i></i><b></b>'), ammo = el('div', 'ammo'), pips = el('div', 'pips'), lcd = el('div', 'lcd', '<i></i>'), num = el('b', 'ammo-n'), chips = el('div', 'chips');
+      card.style.setProperty('--el', C.ELEMENTS[profiles[s].element].mid); lcd.style.display = 'none'; ammo.appendChild(pips); ammo.appendChild(lcd); ammo.appendChild(num);
+      info.appendChild(nm); info.appendChild(hp); info.appendChild(ammo); info.appendChild(chips); card.appendChild(pf); card.appendChild(info);
+      hudRefs[s] = { hp: hp, hpv: -1, hpMax: 0, chips: chips, chipMap: {}, pips: pips, lcd: lcd, num: num, pipMax: 0, used: -1 };
     });
     $('sc1').textContent = '0'; $('sc2').textContent = '0'; $('hud-first').textContent = 'FIRST TO ' + matchOpts.rounds; $('toasts').innerHTML = '';
   }
+  var STATUS_COL = { burn: '#ff9a2e', stun: '#ffe94d', wet: '#4cc9ff', freeze: '#a6ecff', slow: '#8bdc3a', confuse: '#ffe9a3' }, STATUS_MAX = { burn: 4, stun: 1.8, wet: 3, freeze: 2.5, slow: 5, confuse: 3 };
   function updateHud(h) {
     h.players.forEach(function (p, s) {
       var r = hudRefs[s]; if (!r) return;
-      if (r.max !== p.maxHp) { r.hearts.innerHTML = ''; for (var i = 0; i < p.maxHp; i++) r.hearts.appendChild(el('span', 'heart')); r.max = p.maxHp; r.hp = -1; }
-      if (r.hp !== p.hp) { Array.prototype.forEach.call(r.hearts.children, function (hh, i) { var lost = i >= p.hp; if (lost && !hh.classList.contains('lost') && r.hp !== -1) { hh.classList.add('pop'); } hh.classList.toggle('lost', lost); }); r.hp = p.hp; }
+      // HP bar
+      if (r.hpv !== p.hp || r.hpMax !== p.maxHp) {
+        var f = p.hp / p.maxHp, bar = r.hp; bar.firstChild.style.width = Math.round(f * 100) + '%'; bar.lastChild.textContent = p.hp + ' / ' + p.maxHp;
+        bar.className = 'hpbar ' + (f > 0.5 ? 'ok' : (f > 0.25 ? 'mid' : 'low')); if (r.hpv > p.hp) { bar.classList.add('hit'); setTimeout(function () { bar.classList.remove('hit'); }, 260); }
+        r.hpv = p.hp; r.hpMax = p.maxHp;
+      }
+      // orb ammo / weapon cooldown
+      var a = p.ammo;
+      if (r.pipMax !== a.max) { r.pips.innerHTML = ''; for (var q = 0; q < a.max; q++) r.pips.appendChild(el('span', 'pip')); r.pipMax = a.max; r.used = -1; }
+      if (r.used !== a.used) { Array.prototype.forEach.call(r.pips.children, function (pp, i) { pp.classList.toggle('off', i >= a.max - a.used); }); r.used = a.used; r.num.textContent = (a.max - a.used) + '/' + a.max; }
+      var lz = p.weapon && p.weapon.type === 'laser'; r.pips.style.display = p.weapon ? 'none' : ''; r.lcd.style.display = lz ? '' : 'none';
+      if (p.weapon) { r.num.textContent = lz ? (p.weapon.cd >= 1 ? 'LASER READY' : 'CHARGING') : 'LOADED'; if (lz) { r.lcd.firstChild.style.setProperty('--w', Math.round(p.weapon.cd * 100) + '%'); r.lcd.classList.toggle('ready', p.weapon.cd >= 1); } }
+      // chips: weapon slot, mirror charges, timed buffs, status effects
+      var want = [];
+      if (p.weapon) { var wd = C.POWERUPS[p.weapon.type]; want.push({ key: 'w:' + p.weapon.type, icon: p.weapon.type, label: '×' + p.weapon.charges, color: wd.color, frac: p.weapon.charges / wd.charges, title: wd.name }); }
+      if (p.shield > 0) want.push({ key: 's', icon: 'shield', label: '×' + p.shield, color: C.POWERUPS.shield.color, frac: p.shield / C.SHIELD.CHARGES, title: C.POWERUPS.shield.name });
+      p.buffs.forEach(function (b) { want.push({ key: 'b:' + b.id, icon: b.id, label: Math.ceil(b.remain / 1000) + 's', color: C.POWERUPS[b.id].color, frac: b.remain / b.total, low: b.remain < 3000, title: C.POWERUPS[b.id].name }); if (b.id === 'ghost' && p.ghostCharge > 0) want.push({ key: 'gs', icon: 'shield', label: '1 hit', color: '#9ad7ff', frac: 1, title: 'Immune to the next hit' }); });
+      ['burn', 'stun', 'freeze', 'wet', 'slow', 'confuse'].forEach(function (k) { var v = p.status[k]; if (v > 0) want.push({ key: 'st:' + k, icon: k, label: v.toFixed(1) + 's', color: STATUS_COL[k], frac: Math.min(1, v / STATUS_MAX[k]), low: false, title: k.toUpperCase(), status: true }); });
       var seen = {};
-      p.buffs.forEach(function (b) {
-        seen[b.id] = 1; var ch = r.chipMap[b.id];
-        if (!ch) { ch = el('div', 'chip'); ch.style.setProperty('--c', C.POWERUPS[b.id].color); var im = el('img'); im.src = icon(b.id); im.alt = C.POWERUPS[b.id].name; ch.title = C.POWERUPS[b.id].name; var t = el('b'); ch.appendChild(im); ch.appendChild(t); ch.appendChild(el('i')); r.chips.appendChild(ch); r.chipMap[b.id] = ch; ch._t = t; }
-        ch._t.textContent = Math.ceil(b.remain / 1000) + 's'; ch.style.setProperty('--w', Math.max(0, Math.min(100, b.remain / b.total * 100)) + '%'); ch.classList.toggle('low', b.remain < 3000);
+      want.forEach(function (w) {
+        seen[w.key] = 1; var ch = r.chipMap[w.key];
+        if (!ch) { ch = el('div', 'chip' + (w.status ? ' status' : '')); var im = el('img'); im.src = icon(w.icon); im.alt = w.title; ch.title = w.title; var t = el('b'); ch.appendChild(im); ch.appendChild(t); ch.appendChild(el('i')); r.chips.appendChild(ch); r.chipMap[w.key] = ch; ch._t = t; }
+        ch.style.setProperty('--c', w.color); ch._t.textContent = w.label; ch.style.setProperty('--w', Math.max(0, Math.min(100, w.frac * 100)) + '%'); ch.classList.toggle('low', !!w.low);
       });
-      Object.keys(r.chipMap).forEach(function (id) { if (!seen[id]) { r.chipMap[id].remove(); delete r.chipMap[id]; } });
+      Object.keys(r.chipMap).forEach(function (k) { if (!seen[k]) { r.chipMap[k].remove(); delete r.chipMap[k]; } });
     });
     [['sc1', 0], ['sc2', 1]].forEach(function (q) { var n = $(q[0]); if (n.textContent !== String(h.scores[q[1]])) { n.textContent = h.scores[q[1]]; n.classList.remove('bump'); void n.offsetWidth; n.classList.add('bump'); } });
     $('hud-round').textContent = 'ROUND ' + h.round;
@@ -200,7 +221,7 @@
     p.appendChild(el('div', 'victory', 'VICTORY')); var champ = el('div', 'champ'); champ.appendChild(portrait(prof, 104, 118)); var nm = el('div', 'nm'); nm.textContent = wn; champ.appendChild(nm); p.appendChild(champ);
     p.appendChild(el('div', 'final', '<span style="color:' + esc(i.profiles[0].accent) + '">' + i.scores[0] + '</span> <span style="color:#a994ae">:</span> <span style="color:' + esc(i.profiles[1].accent) + '">' + i.scores[1] + '</span>'));
     var s = i.stats, acc = function (x) { return x.shots ? Math.round(x.hits / x.shots * 100) + '%' : '—'; };
-    var rows = [['Rounds won', s[0].roundsWon, s[1].roundsWon], ['Orbs cast', s[0].shots, s[1].shots], ['Direct hits', s[0].hits, s[1].hits], ['Accuracy', acc(s[0]), acc(s[1])], ['Power-ups', s[0].powerups, s[1].powerups], ['Own-goals', s[0].selfHits, s[1].selfHits]];
+    var rows = [['Rounds won', s[0].roundsWon, s[1].roundsWon], ['Orbs cast', s[0].shots, s[1].shots], ['Direct hits', s[0].hits, s[1].hits], ['Damage dealt', s[0].damage, s[1].damage], ['Accuracy', acc(s[0]), acc(s[1])], ['Power-ups', s[0].powerups, s[1].powerups], ['Own-goals', s[0].selfHits, s[1].selfHits]];
     var t = '<table class="stats"><tr><th></th><th>' + esc(profiles[0].name) + '</th><th>' + esc(matchOpts.mode === 'bot' ? 'BOT' : profiles[1].name) + '</th></tr>';
     rows.forEach(function (r) { var a = parseFloat(r[1]), b = parseFloat(r[2]), good = r[0] === 'Own-goals' ? -1 : 1; t += '<tr><td>' + r[0] + '</td><td class="' + (a * good > b * good ? 'win' : '') + '">' + r[1] + '</td><td class="' + (b * good > a * good ? 'win' : '') + '">' + r[2] + '</td></tr>'; });
     p.appendChild(el('div', '', t + '</table>')); p.appendChild(el('div', 'hint', i.rounds + ' rounds · ' + U.fmtTime(i.ms)));
@@ -231,6 +252,8 @@
       var hue = el('input', 'hue'); hue.type = 'range'; hue.min = 0; hue.max = 360; hue.value = pr.body && pr.body.h != null ? pr.body.h : 0; hue.setAttribute('aria-label', 'Hue'); hue.style.marginTop = '8px';
       var sat = el('input'); sat.type = 'range'; sat.min = 10; sat.max = 90; sat.value = Math.round((pr.body && pr.body.s != null ? pr.body.s : 0.55) * 100); sat.setAttribute('aria-label', 'Saturation'); sat.style.marginTop = '8px'; gB.appendChild(hue); gB.appendChild(sat); form.appendChild(gB);
       var gA = el('div', 'group', '<label>ACCENT (HAT · ORBS · HUD)</label>'), sa = el('div', 'swatches'); gA.appendChild(sa); form.appendChild(gA);
+      var gE = el('div', 'group', '<label>ORB SKIN (LOOK ONLY)</label>'), eg = el('div', 'elgrid'), en = el('b', 'elname'), sc = doc.createElement('canvas'); sc.width = 76; sc.height = 14; sc.className = 'spellprev';
+      gE.appendChild(eg); gE.appendChild(sc); gE.appendChild(en); form.appendChild(gE);
       var gC = el('div', 'group', '<label>ACCESSORY</label>'), ap = el('div', 'acc-pick'), l = el('button', '', '◀'), r = el('button', '', '▶'), an = el('b'); l.type = r.type = 'button'; ap.appendChild(l); ap.appendChild(an); ap.appendChild(r); gC.appendChild(ap); form.appendChild(gC);
       function refresh() {
         card.style.setProperty('--acc', pr.accent);
@@ -239,18 +262,24 @@
           b.onclick = function () { pr.body = bp.h == null ? { id: 'classic', h: null } : { id: bp.id, h: bp.h, s: bp.s }; if (bp.h != null) { hue.value = bp.h; sat.value = Math.round(bp.s * 100); } sfx('click'); saveProfiles(); refresh(); }; sw.appendChild(b);
         });
         sa.innerHTML = ''; C.ACCENTS.forEach(function (ac) { var b = el('button', pr.accent === ac ? 'on' : ''); b.type = 'button'; b.style.background = ac; b.onclick = function () { pr.accent = ac; sfx('click'); saveProfiles(); refresh(); }; sa.appendChild(b); });
+        eg.innerHTML = ''; C.ELEMENT_ORDER.forEach(function (id) {
+          var b = el('button', pr.element === id ? 'on' : ''); b.type = 'button'; b.title = C.ELEMENTS[id].name; b.setAttribute('aria-label', C.ELEMENTS[id].name); b.appendChild(A.elementFrame(id, 0).cloneNode ? cloneFrame(id) : el('span'));
+          b.onclick = function () { pr.element = id; sfx('click'); saveProfiles(); refresh(); }; eg.appendChild(b);
+        });
+        en.textContent = C.ELEMENTS[pr.element].name.toUpperCase(); en.style.color = C.ELEMENTS[pr.element].mid;
         var acc = C.ACCESSORIES.filter(function (a) { return a.id === pr.accessory; })[0] || C.ACCESSORIES[0]; an.textContent = acc.name; h3.style.color = pr.accent;
       }
       function cycle(d) { var i = C.ACCESSORIES.findIndex(function (a) { return a.id === pr.accessory; }); i = (i + d + C.ACCESSORIES.length) % C.ACCESSORIES.length; pr.accessory = C.ACCESSORIES[i].id; sfx('click'); saveProfiles(); refresh(); }
       l.onclick = function () { cycle(-1); }; r.onclick = function () { cycle(1); };
       function custom() { pr.body = { id: 'custom', h: +hue.value, s: sat.value / 100 }; saveProfiles(); refresh(); }
       hue.oninput = custom; sat.oninput = custom;
-      rnd.onclick = function () { pr.body = { id: 'custom', h: Math.floor(Math.random() * 360), s: 0.4 + Math.random() * 0.25 }; hue.value = pr.body.h; sat.value = Math.round(pr.body.s * 100); pr.accent = U.pick(C.ACCENTS); pr.accessory = U.pick(C.ACCESSORIES.slice(1)).id; sfx('pickup'); saveProfiles(); refresh(); };
-      card.appendChild(prev); card.appendChild(form); g.appendChild(card); refresh(); custPrev.push({ cv: cv, pr: pr });
+      rnd.onclick = function () { pr.body = { id: 'custom', h: Math.floor(Math.random() * 360), s: 0.4 + Math.random() * 0.25 }; hue.value = pr.body.h; sat.value = Math.round(pr.body.s * 100); pr.accent = U.pick(C.ACCENTS); pr.accessory = U.pick(C.ACCESSORIES.slice(1)).id; pr.element = U.pick(C.ELEMENT_ORDER); sfx('pickup'); saveProfiles(); refresh(); };
+      card.appendChild(prev); card.appendChild(form); g.appendChild(card); refresh(); custPrev.push({ cv: cv, pr: pr, sc: sc });
     });
     custRun = true; startCustomLoop();
   }
   var custPrev = [];
+  function cloneFrame(id) { var src = A.elementFrame(id, 0), c = doc.createElement('canvas'); c.width = src.width; c.height = src.height; c.getContext('2d').drawImage(src, 0, 0); return c; }
   var SEQ = [['idle', 1200], ['runright', 1100], ['shootright', 300], ['runleft', 1100], ['shootleft', 300], ['rundown', 1100], ['runup', 1100]];
   function startCustomLoop() {
     var t0 = performance.now(); if (startCustomLoop.on) return; startCustomLoop.on = true;
@@ -261,7 +290,8 @@
       var key = cur[0] === 'idle' ? 'idle' + (1 + Math.floor(local / 450) % 2) : (cur[0].indexOf('shoot') === 0 ? cur[0] : cur[0] + (1 + Math.floor(local / 110) % 4));
       custPrev.forEach(function (c) { var x = c.cv.getContext('2d'); x.clearRect(0, 0, 24, 30); x.imageSmoothingEnabled = false;
         x.fillStyle = 'rgba(0,0,0,.28)'; x.beginPath(); x.ellipse(12, 26, 6, 2, 0, 0, 7); x.fill(); x.drawImage(A.frameCanvas(key, c.pr), 4, 3);
-        if (cur[0].indexOf('shoot') === 0) { var dirx = cur[0] === 'shootright' ? 1 : -1, px = 12 + dirx * (6 + local / 12); x.fillStyle = c.pr.accent; x.fillRect(Math.round(px), 19, 2, 2); } });
+        var sx = c.sc.getContext('2d'); sx.clearRect(0, 0, 76, 14); sx.imageSmoothingEnabled = false; var px = Math.round(((now / 14) % 110) - 20); sx.drawImage(A.elementFrame(c.pr.element, Math.floor(now / 85) % 4), px, 1);
+        sx.globalAlpha = 0.25; sx.fillStyle = C.ELEMENTS[c.pr.element].mid; sx.fillRect(0, 13, 76, 1); sx.globalAlpha = 1; });
       requestAnimationFrame(tick);
     })(t0);
   }
@@ -305,10 +335,10 @@
     var b = $('howto-body'); b.innerHTML = '';
     function pad(k) { var l = k.label; return '<div class="kgrid"><span></span><span class="k">' + l.up + '</span><span></span><span class="k">' + l.left + '</span><span class="k">' + l.down + '</span><span class="k">' + l.right + '</span><span class="k fire">FIRE · ' + l.fire + '</span></div>'; }
     var keys = el('div', 'full'); keys.innerHTML = '<h4>CONTROLS</h4><div class="keys"><div><h5 style="color:' + esc(profiles[0].accent) + '">' + esc(profiles[0].name) + '</h5>' + pad(C.KEYS[0]) + '</div><div><h5 style="color:' + esc(profiles[1].accent) + '">' + esc(profiles[1].name) + '</h5>' + pad(C.KEYS[1]) + '</div></div><p style="text-align:center;margin-top:8px"><kbd>Esc</kbd> / <kbd>P</kbd> pause · <kbd>Enter</kbd> continue · on touch screens use the on-screen stick and FIRE button</p>'; b.appendChild(keys);
-    var rules = el('div'); rules.innerHTML = '<h4>RULES</h4><ul><li>Cast orbs in the direction you face (8 directions).</li><li>Orbs bounce off walls. <b>Your own orbs can hurt you</b> after the first moment, so watch the ricochets.</li><li>Lose all hearts and the round is lost. First to the target score wins the duel.</li><li>Power-ups appear for 10 seconds. Once grabbed they last 20 seconds.</li></ul>'; b.appendChild(rules);
-    var modes = el('div'); modes.innerHTML = '<h4>TIPS</h4><ul><li>Corridors are 4 tiles wide: use the corners to bank shots.</li><li>Shield absorbs one hit, then breaks.</li><li>Phase Shift lets you cross walls, but you cannot cast from inside one. If it ends inside a wall you are pushed out.</li><li>The laser bounces up to four times.</li></ul>'; b.appendChild(modes);
+    var rules = el('div'); rules.innerHTML = '<h4>RULES</h4><ul><li>Cast orbs in the direction you face (8 directions).</li><li>Orbs bounce off walls and vanish after 5 seconds. <b>Your own orbs can hurt you</b> after the first moment, so watch the ricochets.</li><li>Everyone starts with 30 HP. A plain orb does 5 and you can only have 5 in the air at once: the counter under the HP bar shows how many you have left. Orbs return when they hit or vanish (after 10 seconds).</li><li>Weapons (laser, element orbs) fill one weapon slot: a new one replaces the old one, and the HUD shows what is loaded.</li><li>Reach 0 HP and the round is lost. First to the target score wins the duel.</li><li>Power-ups appear on the map for 10 seconds. Timed buffs last 10 seconds; weapons and the Mirror Aegis last until used up.</li><li>Orb skins in Customize are cosmetic. Element POWER-UPS are real, one shot each: Fire burns, Thunder stuns 1 s, Gale pushes back, Aqua soaks (no shooting for 3 s), Frost freezes solid for 2 s, Void teleports the target far away, Slime is a slow orb that sticks until it hits something and slows for 5 s, Prism confuses (controls inverted for 3 s). Combos: Aqua douses Fire, Fire thaws Frost and burns off Slime, Thunder and Frost last longer on a wet mage. Stun and freeze never chain: 1.5 s immunity afterwards.</li></ul>'; b.appendChild(rules);
+    var modes = el('div'); modes.innerHTML = '<h4>TIPS</h4><ul><li>Corridors are 3 tiles wide: use the corners to bank shots.</li><li>Mirror Aegis reflects the next 3 orbs back at the shooter, then disappears. Lasers just break one charge.</li><li>Phase Shift (10 s) lets you cross walls and ignores your first hit, but you cannot shoot while it lasts. If it ends inside a wall you are pushed out.</li><li>The laser has 3 charges and is a straight beam: it stops at the first wall or mage and never bounces. A faint line shows where it will go.</li><li>Power-ups never repeat back-to-back, and a badly hurt mage is soon offered a Vital Heart.</li></ul>'; b.appendChild(modes);
     var pu = el('div', 'full'); pu.innerHTML = '<h4>POWER-UPS</h4>'; var list = el('div', 'pu-list');
-    Object.keys(C.POWERUPS).forEach(function (id) { var d = C.POWERUPS[id], it = el('div', 'pu'); it.style.setProperty('--c', d.color); it.innerHTML = '<img alt="" src="' + icon(id) + '"><div><b>' + esc(d.name) + '</b><span>' + esc(d.desc) + (d.instant ? '' : ' · 20s') + '</span></div>'; list.appendChild(it); });
+    Object.keys(C.POWERUPS).forEach(function (id) { var d = C.POWERUPS[id], it = el('div', 'pu'); it.style.setProperty('--c', d.color); it.innerHTML = '<img alt="" src="' + icon(id) + '"><div><b>' + esc(d.name) + '</b><span>' + esc(d.desc) + (d.dur ? ' · ' + (d.dur / 1000) + 's' : '') + '</span></div>'; list.appendChild(it); });
     pu.appendChild(list); b.appendChild(pu);
   }
 
